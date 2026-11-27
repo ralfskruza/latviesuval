@@ -1,0 +1,785 @@
+<!DOCTYPE html>
+<html lang="lv">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Savienojumi</title>
+
+<script>
+/* =========================================================================
+   MĪKLU DATI
+   =========================================================================
+
+   KĀ PIEVIENOT JAUNU MĪKLU
+   ------------------------
+   1. Nokopē vienu no esošajiem blokiem { id: ..., groups: [...] } zemāk.
+   2. Ielīmē to masīva MIKLAS beigās (aiz pēdējās mīklas, atdalot ar komatu).
+   3. Iestati nākamo kārtas numuru laukā "id" (piem., 6). Šis numurs tiek
+      rādīts spēlē un rezultāta tekstā ("mīkla Nr. 6").
+   4. Katrai mīklai jābūt TIEŠI 4 grupām, katrā grupā TIEŠI 4 vārdiem.
+      Visiem 16 vārdiem jābūt atšķirīgiem.
+   5. Lauks "color" nosaka grūtību un krāsu:
+        "yellow" – viegli   (dzeltena)
+        "green"  – vidēji   (zaļa)
+        "blue"   – grūti    (zila)
+        "purple" – visgrūtāk (violeta)
+      Katrā mīklā katra krāsa jāizmanto vienu reizi.
+   6. Vārdus vari rakstīt jebkuros burtos – spēle tos pati pārvērš lielajos.
+      Lieto atsevišķus vārdus nominatīvā (bez frāzēm).
+   7. Padoms: iekļauj 1–2 maldinošus vārdus, kas šķietami der vairākām
+      grupām, bet pareizais sadalījums ir tikai viens.
+
+   Ja mīklā ir kļūda (piem., 3 vārdi grupā), pārlūka konsolē parādīsies
+   brīdinājums, un šī mīkla tiks izlaista.
+   ========================================================================= */
+const MIKLAS = [
+  {
+    id: 1,
+    groups: [
+      { color: "yellow", title: "Jāņi",                              words: ["SIERS", "ALUS", "VAINAGS", "UGUNSKURS"] },
+      { color: "green",  title: "Latvijas upes",                     words: ["GAUJA", "VENTA", "ABAVA", "SALACA"] },
+      { color: "blue",   title: "Zodiaka zīmes",                     words: ["VĒZIS", "LAUVA", "SKORPIONS", "MEŽĀZIS"] },
+      { color: "purple", title: "Bez pirmā burta paliek cits vārds", words: ["SALA", "TAKA", "KAUSS", "KAUNS"] }
+    ]
+  },
+  {
+    id: 2,
+    groups: [
+      { color: "yellow", title: "Dziesmu svētki",     words: ["KORIS", "DIRIĢENTS", "ESTRĀDE", "GĀJIENS"] },
+      { color: "green",  title: "Latvijas ezeri",     words: ["RĀZNA", "LUBĀNS", "USMA", "BURTNIEKS"] },
+      { color: "blue",   title: "Latviešu dievības",  words: ["LAIMA", "MĀRA", "PĒRKONS", "ŪSIŅŠ"] },
+      { color: "purple", title: "Paslēpts dzīvnieks", words: ["VASARIS", "KAZARMA", "GAITA", "KODEKSS"] }
+    ]
+  },
+  {
+    id: 3,
+    groups: [
+      { color: "yellow", title: "Ziemassvētki",      words: ["EGLE", "PIPARKŪKA", "BLUĶIS", "DĀVANA"] },
+      { color: "green",  title: "Piena produkti",    words: ["BIEZPIENS", "KEFĪRS", "KRĒJUMS", "SVIESTS"] },
+      { color: "blue",   title: "Latvijas pilsētas", words: ["SALDUS", "MADONA", "CĒSIS", "TUKUMS"] },
+      { color: "purple", title: "Sākas ar skaitli",  words: ["VIENRADZIS", "DIVRITENIS", "SIMTKĀJIS", "ASTOŅKĀJIS"] }
+    ]
+  },
+  {
+    id: 4,
+    groups: [
+      { color: "yellow", title: "Tautas mūzikas instrumenti", words: ["KOKLE", "STABULE", "TRĪDEKSNIS", "DŪDAS"] },
+      { color: "green",  title: "Hokejs",                     words: ["RIPA", "NŪJA", "SLIDAS", "VĀRTI"] },
+      { color: "blue",   title: "Folkloras žanri",            words: ["DAINA", "TEIKA", "PASAKA", "MĪKLA"] },
+      { color: "purple", title: "Slavenu latviešu uzvārdi",   words: ["VASKS", "LĀCIS", "IRBE", "PUMPURS"] }
+    ]
+  },
+  {
+    id: 5,
+    groups: [
+      { color: "yellow", title: "Latvijas novadi",                         words: ["KURZEME", "VIDZEME", "LATGALE", "ZEMGALE"] },
+      { color: "green",  title: "Laikapstākļi",                            words: ["SNIEGS", "LIETUS", "KRUSA", "VĒJŠ"] },
+      { color: "blue",   title: "Pļavu ziedi",                             words: ["MAGONE", "PIENENE", "RUDZUPUĶE", "MARGRIETIŅA"] },
+      { color: "purple", title: "Sieviešu vārdi, kas ir arī parasti vārdi", words: ["AUSMA", "VĒSMA", "RASA", "LILIJA"] }
+    ]
+  }
+];
+</script>
+
+<style>
+  /* ---------- Pamata krāsas un mainīgie ---------- */
+  :root {
+    --bg: #ffffff;
+    --text: #000000;
+    --tile: #efefe6;
+    --tile-hover: #e3e3d8;
+    --tile-selected: #5a594e;
+    --muted: #5a594e;
+    --border: #000000;
+    --yellow: #f9df6d;
+    --green: #a0c35a;
+    --blue: #b0c4ef;
+    --purple: #ba81c5;
+    --gap: 8px;
+    --radius: 6px;
+    --tile-h: 80px;
+    --tile-font: 20px;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  main {
+    max-width: 600px;
+    margin: 0 auto;
+    padding: 24px 16px 48px;
+  }
+
+  /* ---------- Virsraksts ---------- */
+  header { text-align: center; margin-bottom: 20px; }
+  h1 {
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: 36px;
+    font-weight: 700;
+    margin: 0 0 6px;
+    letter-spacing: -0.5px;
+  }
+  .subtitle { margin: 0; font-size: 16px; }
+  .puzzle-no { margin: 6px 0 0; font-size: 14px; color: var(--muted); }
+
+  /* ---------- Paziņojumi (toast) ---------- */
+  .toast-wrap {
+    position: relative;
+    height: 0;
+    z-index: 10;
+  }
+  .toast {
+    position: absolute;
+    left: 50%;
+    top: -6px;
+    transform: translate(-50%, -100%);
+    background: #000;
+    color: #fff;
+    padding: 10px 16px;
+    border-radius: 4px;
+    font-weight: 700;
+    font-size: 15px;
+    white-space: nowrap;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity .2s ease;
+  }
+  .toast.show { opacity: 1; }
+
+  /* ---------- Atrastās grupas ---------- */
+  #solved { display: flex; flex-direction: column; gap: var(--gap); }
+  #solved:not(:empty) { margin-bottom: var(--gap); }
+
+  .group {
+    height: var(--tile-h);
+    border-radius: var(--radius);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 4px 10px;
+    animation: appear .45s ease-out both;
+  }
+  .group .g-title {
+    font-weight: 700;
+    font-size: 18px;
+    text-transform: uppercase;
+    line-height: 1.2;
+  }
+  .group .g-words { font-size: 16px; line-height: 1.3; }
+  .group.yellow { background: var(--yellow); }
+  .group.green  { background: var(--green); }
+  .group.blue   { background: var(--blue); }
+  .group.purple { background: var(--purple); }
+
+  @keyframes appear {
+    from { opacity: 0; transform: translateY(12px) scale(.97); }
+    to   { opacity: 1; transform: translateY(0) scale(1); }
+  }
+
+  /* ---------- Flīžu režģis ---------- */
+  #grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: var(--gap);
+  }
+
+  .tile {
+    height: var(--tile-h);
+    min-width: 0;
+    border: none;
+    border-radius: var(--radius);
+    background: var(--tile);
+    color: var(--text);
+    font-family: inherit;
+    font-weight: 700;
+    font-size: var(--tile-font);
+    text-transform: uppercase;
+    cursor: pointer;
+    padding: 0 4px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+    transition: background-color .12s ease, color .12s ease, transform .1s ease;
+  }
+  .tile span { white-space: nowrap; display: block; }
+  .tile:active { transform: scale(.96); }
+  .tile.selected { background: var(--tile-selected); color: #fff; }
+  @media (hover: hover) {
+    .tile:not(.selected):hover { background: var(--tile-hover); }
+  }
+
+  /* Nodrebēšana nepareizas izvēles gadījumā */
+  .tile.shake { animation: shake .45s ease-in-out; }
+  @keyframes shake {
+    0%, 100% { transform: translateX(0); }
+    20% { transform: translateX(-6px); }
+    40% { transform: translateX(6px); }
+    60% { transform: translateX(-4px); }
+    80% { transform: translateX(4px); }
+  }
+
+  /* Neliels "lēciens" pareizai izvēlei */
+  .tile.bounce { animation: bounce .35s ease-out; }
+  @keyframes bounce {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-10px); }
+  }
+
+  /* ---------- Mēģinājumi ---------- */
+  .mistakes {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    margin: 20px 0;
+    font-size: 15px;
+  }
+  .dots { display: flex; gap: 8px; }
+  .dot {
+    width: 14px; height: 14px;
+    border-radius: 50%;
+    background: var(--muted);
+    transition: transform .3s ease, opacity .3s ease;
+  }
+  .dot.used { transform: scale(0); opacity: 0; }
+
+  /* ---------- Pogas ---------- */
+  .controls {
+    display: flex;
+    justify-content: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .btn {
+    font-family: inherit;
+    font-size: 16px;
+    font-weight: 600;
+    padding: 12px 18px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: #fff;
+    color: var(--text);
+    cursor: pointer;
+    transition: background-color .12s ease, opacity .12s ease;
+  }
+  .btn:disabled { opacity: .35; cursor: default; }
+  .btn.primary:not(:disabled) { background: #000; color: #fff; }
+
+  /* ---------- Spēles beigu panelis ---------- */
+  #end {
+    text-align: center;
+    margin-top: 24px;
+    animation: appear .4s ease-out both;
+  }
+  #end[hidden] { display: none; }
+  .end-title {
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: 26px;
+    font-weight: 700;
+    margin: 0 0 12px;
+  }
+  .end-grid {
+    font-size: 26px;
+    line-height: 1.15;
+    margin: 0 0 18px;
+    letter-spacing: 2px;
+  }
+  .all-done { font-weight: 700; margin: 14px 0 0; }
+
+  /* ---------- Noteikumi lapas apakšā ---------- */
+  .rules {
+    margin-top: 48px;
+    padding-top: 20px;
+    border-top: 1px solid #d4d4d4;
+    font-size: 14px;
+    line-height: 1.55;
+    color: #333;
+  }
+  .rules h2 { font-size: 16px; margin: 0 0 8px; }
+  .rules ul { margin: 0 0 12px; padding-left: 20px; }
+  .legend { display: flex; flex-wrap: wrap; gap: 6px 16px; }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .legend i {
+    width: 14px; height: 14px;
+    border-radius: 3px;
+    display: inline-block;
+  }
+
+  /* ---------- Responsivitāte ---------- */
+  @media (max-width: 480px) {
+    :root { --gap: 6px; --tile-h: 68px; --tile-font: 16px; }
+    main { padding: 16px 10px 40px; }
+    h1 { font-size: 30px; }
+    .subtitle { font-size: 15px; }
+    .group .g-title { font-size: 15px; }
+    .group .g-words { font-size: 13px; }
+    .btn { font-size: 14px; padding: 10px 14px; }
+  }
+</style>
+</head>
+
+<body>
+<main>
+  <header>
+    <h1>Savienojumi</h1>
+    <p class="subtitle">Atrodi četras grupas pa četriem vārdiem ar kopīgu saistību.</p>
+    <p class="puzzle-no" id="puzzleNo"></p>
+  </header>
+
+  <div class="toast-wrap"><div class="toast" id="toast" role="status" aria-live="polite"></div></div>
+
+  <section id="solved" aria-label="Atrastās grupas"></section>
+  <section id="grid" aria-label="Vārdu režģis"></section>
+
+  <div class="mistakes" id="mistakes">
+    <span>Atlikušie mēģinājumi:</span>
+    <div class="dots" id="dots"></div>
+  </div>
+
+  <div class="controls" id="controls">
+    <button class="btn" id="btnShuffle" type="button">Sajaukt</button>
+    <button class="btn" id="btnDeselect" type="button">Atcelt izvēli</button>
+    <button class="btn primary" id="btnSubmit" type="button">Iesniegt</button>
+  </div>
+
+  <section id="end" hidden>
+    <p class="end-title" id="endTitle"></p>
+    <div class="end-grid" id="endGrid"></div>
+    <div class="controls">
+      <button class="btn primary" id="btnCopy" type="button">Kopēt rezultātu</button>
+      <button class="btn" id="btnNext" type="button">Nākamā mīkla</button>
+    </div>
+    <p class="all-done" id="allDone" hidden>Visas mīklas atrisinātas!</p>
+  </section>
+
+  <footer class="rules">
+    <h2>Kā spēlēt</h2>
+    <ul>
+      <li>Atrodi četras vārdu grupas, kurām ir kaut kas kopīgs.</li>
+      <li>Izvēlies četrus vārdus un nospied „Iesniegt”, lai pārbaudītu minējumu.</li>
+      <li>Tev ir četri mēģinājumi. Ja trīs no četriem vārdiem ir pareizi, redzēsi paziņojumu „Gandrīz!”.</li>
+      <li>Uzmanies no vārdiem, kas šķietami der vairākām grupām. Katrs vārds pieder tikai vienai.</li>
+    </ul>
+    <div class="legend">
+      <span><i style="background:var(--yellow)"></i>Viegli</span>
+      <span><i style="background:var(--green)"></i>Vidēji</span>
+      <span><i style="background:var(--blue)"></i>Grūti</span>
+      <span><i style="background:var(--purple)"></i>Visgrūtāk</span>
+    </div>
+  </footer>
+</main>
+
+<script>
+/* =========================================================================
+   SPĒLES LOĢIKA
+   ========================================================================= */
+
+/* ---------- Konstantes ---------- */
+const MAX_MEGINAJUMI = 4;
+const KRASU_SECIBA = ["yellow", "green", "blue", "purple"];
+const EMOJI = { yellow: "🟨", green: "🟩", blue: "🟦", purple: "🟪" };
+
+/* ---------- DOM elementi ---------- */
+const el = {
+  puzzleNo:  document.getElementById("puzzleNo"),
+  solved:    document.getElementById("solved"),
+  grid:      document.getElementById("grid"),
+  dots:      document.getElementById("dots"),
+  mistakes:  document.getElementById("mistakes"),
+  controls:  document.getElementById("controls"),
+  btnShuffle:  document.getElementById("btnShuffle"),
+  btnDeselect: document.getElementById("btnDeselect"),
+  btnSubmit:   document.getElementById("btnSubmit"),
+  end:       document.getElementById("end"),
+  endTitle:  document.getElementById("endTitle"),
+  endGrid:   document.getElementById("endGrid"),
+  btnCopy:   document.getElementById("btnCopy"),
+  btnNext:   document.getElementById("btnNext"),
+  allDone:   document.getElementById("allDone"),
+  toast:     document.getElementById("toast")
+};
+
+/* ---------- Palīgfunkcijas ---------- */
+
+// Pagaidīt norādīto milisekunžu skaitu (animācijām)
+const gaidit = ms => new Promise(r => setTimeout(r, ms));
+
+// Pārvērš vārdu lielajos burtos, ievērojot latviešu valodu
+const lielie = v => String(v).trim().toLocaleUpperCase("lv");
+
+// Fišera–Jeitsa sajaukšana (atgriež jaunu masīvu)
+function sajaukt(masivs) {
+  const a = masivs.slice();
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+// Pārbauda mīklas struktūru: 4 grupas, katrā 4 unikāli vārdi, visas krāsas
+function miklaDerīga(m) {
+  if (!m || !Array.isArray(m.groups) || m.groups.length !== 4) return false;
+  const visi = new Set();
+  const krasas = new Set();
+  for (const g of m.groups) {
+    if (!KRASU_SECIBA.includes(g.color) || !Array.isArray(g.words) || g.words.length !== 4) return false;
+    krasas.add(g.color);
+    g.words.forEach(w => visi.add(lielie(w)));
+  }
+  return visi.size === 16 && krasas.size === 4;
+}
+
+/* ---------- Mīklu sagatavošana ---------- */
+// Atlasām tikai derīgās mīklas un normalizējam vārdus uz lielajiem burtiem
+const DERIGAS_MIKLAS = MIKLAS.filter(m => {
+  const ok = miklaDerīga(m);
+  if (!ok) console.warn(`Mīkla ar id=${m && m.id} ir nederīga un tiks izlaista.`);
+  return ok;
+}).map(m => ({
+  id: m.id,
+  groups: m.groups.map(g => ({ color: g.color, title: g.title, words: g.words.map(lielie) }))
+}));
+
+/* ---------- Spēles stāvoklis ---------- */
+let miklasIndekss = 0;
+let st = null; // pašreizējās spēles stāvoklis
+
+function saktMiklu(indekss) {
+  const m = DERIGAS_MIKLAS[indekss];
+  const vardsUzGrupu = new Map();
+  m.groups.forEach((g, gi) => g.words.forEach(w => vardsUzGrupu.set(w, gi)));
+
+  st = {
+    mikla: m,
+    vardsUzGrupu,                                   // vārds -> grupas indekss
+    atlikusie: sajaukt(m.groups.flatMap(g => g.words)), // vēl neatrastie vārdi
+    izveleti: new Set(),                            // izvēlētās flīzes
+    atrastas: [],                                   // atrasto grupu indeksi (secībā)
+    meginajumiAtlikusi: MAX_MEGINAJUMI,
+    vesture: [],                                    // visi iesniegtie minējumi
+    jauMineti: new Set(),                           // minējumu atslēgas atkārtojumu noteikšanai
+    beigas: false,
+    aiznemts: false                                 // true animāciju laikā
+  };
+
+  el.puzzleNo.textContent = `Mīkla Nr. ${m.id}`;
+  el.end.hidden = true;
+  el.allDone.hidden = true;
+  el.btnNext.hidden = false;
+  el.mistakes.hidden = false;
+  el.controls.hidden = false;
+  el.solved.innerHTML = "";
+  zimetMeginajumus();
+  zimetRezgi();
+  atjaunotPogas();
+}
+
+/* ---------- Zīmēšana ---------- */
+
+// Uzzīmē flīžu režģi no atlikušajiem vārdiem
+function zimetRezgi() {
+  el.grid.innerHTML = "";
+  for (const vards of st.atlikusie) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "tile" + (st.izveleti.has(vards) ? " selected" : "");
+    b.dataset.word = vards;
+    b.setAttribute("aria-pressed", st.izveleti.has(vards));
+    const s = document.createElement("span");
+    s.textContent = vards;
+    b.appendChild(s);
+    b.addEventListener("click", () => parslegtFlizi(vards, b));
+    el.grid.appendChild(b);
+  }
+  pielagotTekstu();
+}
+
+// Samazina fonta izmēru garajiem vārdiem, lai tie ietilptu flīzē
+function pielagotTekstu() {
+  const bazesIzmers = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--tile-font")) || 20;
+  el.grid.querySelectorAll(".tile").forEach(tile => {
+    const span = tile.firstChild;
+    let izmers = bazesIzmers;
+    tile.style.fontSize = izmers + "px";
+    const pieejams = tile.clientWidth - 8;
+    while (span.scrollWidth > pieejams && izmers > 9) {
+      izmers -= 0.5;
+      tile.style.fontSize = izmers + "px";
+    }
+  });
+}
+
+// Pievieno atrasto grupu kā krāsainu joslu
+function pievienotGrupasJoslu(gi) {
+  const g = st.mikla.groups[gi];
+  const div = document.createElement("div");
+  div.className = "group " + g.color;
+  const t = document.createElement("div");
+  t.className = "g-title";
+  t.textContent = g.title;
+  const w = document.createElement("div");
+  w.className = "g-words";
+  w.textContent = g.words.join(", ");
+  div.append(t, w);
+  el.solved.appendChild(div);
+}
+
+// Uzzīmē mēģinājumu punktiņus
+function zimetMeginajumus() {
+  el.dots.innerHTML = "";
+  for (let i = 0; i < MAX_MEGINAJUMI; i++) {
+    const d = document.createElement("span");
+    d.className = "dot" + (i >= st.meginajumiAtlikusi ? " used" : "");
+    el.dots.appendChild(d);
+  }
+}
+
+// Ieslēdz/izslēdz pogas atkarībā no stāvokļa
+function atjaunotPogas() {
+  const blokets = st.beigas || st.aiznemts;
+  el.btnShuffle.disabled = blokets;
+  el.btnDeselect.disabled = blokets || st.izveleti.size === 0;
+  el.btnSubmit.disabled = blokets || st.izveleti.size !== 4;
+}
+
+/* ---------- Paziņojumi ---------- */
+let toastTaimeris = null;
+function paradit(teksts, ilgums = 1600) {
+  el.toast.textContent = teksts;
+  el.toast.classList.add("show");
+  clearTimeout(toastTaimeris);
+  toastTaimeris = setTimeout(() => el.toast.classList.remove("show"), ilgums);
+}
+
+/* ---------- Spēlētāja darbības ---------- */
+
+// Flīzes izvēle / izvēles noņemšana (ne vairāk par 4)
+function parslegtFlizi(vards, poga) {
+  if (st.beigas || st.aiznemts) return;
+  if (st.izveleti.has(vards)) {
+    st.izveleti.delete(vards);
+  } else {
+    if (st.izveleti.size >= 4) return;
+    st.izveleti.add(vards);
+  }
+  const izv = st.izveleti.has(vards);
+  poga.classList.toggle("selected", izv);
+  poga.setAttribute("aria-pressed", izv);
+  atjaunotPogas();
+}
+
+// Pārmaisa neatrastos vārdus (izvēle saglabājas)
+function sajauktFlizes() {
+  if (st.beigas || st.aiznemts) return;
+  st.atlikusie = sajaukt(st.atlikusie);
+  zimetRezgi();
+}
+
+// Noņem visu izvēli
+function atceltIzveli() {
+  if (st.beigas || st.aiznemts) return;
+  st.izveleti.clear();
+  el.grid.querySelectorAll(".tile.selected").forEach(t => {
+    t.classList.remove("selected");
+    t.setAttribute("aria-pressed", "false");
+  });
+  atjaunotPogas();
+}
+
+// Atgriež izvēlēto flīžu elementus režģa secībā
+function izveletasFlizes() {
+  return [...el.grid.querySelectorAll(".tile")].filter(t => st.izveleti.has(t.dataset.word));
+}
+
+// Iesniedz minējumu un pārbauda to
+async function iesniegt() {
+  if (st.beigas || st.aiznemts || st.izveleti.size !== 4) return;
+
+  // Saglabājam izvēli režģa secībā (tā tiks rādīta arī rezultāta emoji)
+  const minejums = izveletasFlizes().map(t => t.dataset.word);
+  const atslega = minejums.slice().sort().join("|");
+
+  // Atkārtots tas pats minējums netiek skaitīts
+  if (st.jauMineti.has(atslega)) {
+    paradit("Jau minēts!");
+    return;
+  }
+  st.jauMineti.add(atslega);
+  st.vesture.push(minejums);
+
+  st.aiznemts = true;
+  atjaunotPogas();
+
+  // Saskaitām, cik vārdu no katras grupas ir minējumā
+  const skaits = {};
+  minejums.forEach(w => {
+    const gi = st.vardsUzGrupu.get(w);
+    skaits[gi] = (skaits[gi] || 0) + 1;
+  });
+  const maksimums = Math.max(...Object.values(skaits));
+
+  // Neliels "lēciens" visām izvēlētajām flīzēm (kā NYT)
+  const flizes = izveletasFlizes();
+  for (const [i, t] of flizes.entries()) {
+    setTimeout(() => t.classList.add("bounce"), i * 90);
+  }
+  await gaidit(flizes.length * 90 + 350);
+  flizes.forEach(t => t.classList.remove("bounce"));
+
+  if (maksimums === 4) {
+    // Pareizi!
+    const gi = st.vardsUzGrupu.get(minejums[0]);
+    atrastGrupu(gi);
+    if (st.atrastas.length === 4) {
+      st.beigas = true;
+      atjaunotPogas();
+      await gaidit(500);
+      beigt(true);
+    }
+  } else {
+    // Nepareizi
+    if (maksimums === 3) paradit("Gandrīz!");
+    flizes.forEach(t => t.classList.add("shake"));
+    await gaidit(480);
+    flizes.forEach(t => t.classList.remove("shake"));
+
+    st.meginajumiAtlikusi--;
+    zimetMeginajumus();
+
+    if (st.meginajumiAtlikusi === 0) {
+      st.beigas = true;
+      st.izveleti.clear();
+      zimetRezgi();
+      atjaunotPogas();
+      await gaidit(700);
+      await atklatAtlikusas();
+      beigt(false);
+    }
+  }
+
+  st.aiznemts = false;
+  atjaunotPogas();
+}
+
+// Atzīmē grupu kā atrastu: noņem flīzes no režģa un parāda joslu
+function atrastGrupu(gi) {
+  const g = st.mikla.groups[gi];
+  st.atrastas.push(gi);
+  st.atlikusie = st.atlikusie.filter(w => !g.words.includes(w));
+  g.words.forEach(w => st.izveleti.delete(w));
+  pievienotGrupasJoslu(gi);
+  zimetRezgi();
+}
+
+// Zaudējuma gadījumā pa vienai atklāj neatrastās grupas
+async function atklatAtlikusas() {
+  const neatrastas = st.mikla.groups
+    .map((g, gi) => gi)
+    .filter(gi => !st.atrastas.includes(gi))
+    .sort((a, b) => KRASU_SECIBA.indexOf(st.mikla.groups[a].color) - KRASU_SECIBA.indexOf(st.mikla.groups[b].color));
+
+  for (const gi of neatrastas) {
+    atrastGrupu(gi);
+    await gaidit(900);
+  }
+}
+
+/* ---------- Spēles beigas ---------- */
+
+// Izveido emoji rindas: katrs minējums = viena rinda
+function emojiRindas() {
+  return st.vesture.map(min =>
+    min.map(w => EMOJI[st.mikla.groups[st.vardsUzGrupu.get(w)].color]).join("")
+  );
+}
+
+function rezultataTeksts() {
+  return `Savienojumi — mīkla Nr. ${st.mikla.id}\n` + emojiRindas().join("\n");
+}
+
+function beigt(uzvara) {
+  el.mistakes.hidden = true;
+  el.controls.hidden = true;
+
+  if (uzvara) {
+    const kludas = MAX_MEGINAJUMI - st.meginajumiAtlikusi;
+    el.endTitle.textContent = kludas === 0 ? "Perfekti!" : kludas <= 2 ? "Lieliski!" : "Izdevās!";
+  } else {
+    el.endTitle.textContent = "Nākamreiz izdosies!";
+  }
+
+  el.endGrid.innerHTML = emojiRindas().map(r => `<div>${r}</div>`).join("");
+
+  // Pēc pēdējās mīklas pogu "Nākamā mīkla" paslēpjam
+  const pedeja = miklasIndekss >= DERIGAS_MIKLAS.length - 1;
+  el.btnNext.hidden = pedeja;
+  el.allDone.hidden = !pedeja;
+
+  el.end.hidden = false;
+}
+
+// Iekopē rezultātu starpliktuvē (ar rezerves variantu vecākiem pārlūkiem)
+async function kopetRezultatu() {
+  const teksts = rezultataTeksts();
+  try {
+    if (navigator.clipboard && window.isSecureContext) {
+      await navigator.clipboard.writeText(teksts);
+    } else {
+      throw new Error("Clipboard API nav pieejams");
+    }
+  } catch {
+    const ta = document.createElement("textarea");
+    ta.value = teksts;
+    ta.setAttribute("readonly", "");
+    ta.style.position = "fixed";
+    ta.style.opacity = "0";
+    document.body.appendChild(ta);
+    ta.select();
+    try { document.execCommand("copy"); } catch { /* nekas */ }
+    document.body.removeChild(ta);
+  }
+  paradit("Nokopēts!");
+}
+
+function nakamaMikla() {
+  if (miklasIndekss < DERIGAS_MIKLAS.length - 1) {
+    miklasIndekss++;
+    saktMiklu(miklasIndekss);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+}
+
+/* ---------- Notikumu piesaiste un starts ---------- */
+el.btnShuffle.addEventListener("click", sajauktFlizes);
+el.btnDeselect.addEventListener("click", atceltIzveli);
+el.btnSubmit.addEventListener("click", iesniegt);
+el.btnCopy.addEventListener("click", kopetRezultatu);
+el.btnNext.addEventListener("click", nakamaMikla);
+
+let izmeruTaimeris = null;
+window.addEventListener("resize", () => {
+  clearTimeout(izmeruTaimeris);
+  izmeruTaimeris = setTimeout(pielagotTekstu, 100);
+});
+
+if (DERIGAS_MIKLAS.length === 0) {
+  el.grid.textContent = "Nav nevienas derīgas mīklas. Pārbaudi MIKLAS masīvu faila sākumā.";
+} else {
+  saktMiklu(0);
+}
+</script>
+</body>
+</html>
